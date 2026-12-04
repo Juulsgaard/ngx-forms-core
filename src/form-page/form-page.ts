@@ -164,7 +164,7 @@ export class FormPage<T> implements IFormPage<T> {
 
       return effect(
         () => this.update(values()),
-        {allowSignalWrites: true, injector: options?.injector, manualCleanup: options?.manualCleanup}
+        {injector: options?.injector, manualCleanup: options?.manualCleanup}
       );
     }
 
