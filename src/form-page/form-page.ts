@@ -14,14 +14,14 @@ import {
 import {IFormPage} from "./form-page.interface";
 import {FormLayerControls} from "../units/controls";
 import {IFormRoot} from "../units/root/form-root.interface";
-import {startWith, Subject, Subscribable, switchMap, Unsubscribable} from "rxjs";
-import {ILoadingState, Loading} from "@juulsgaard/rxjs-tools";
+import {Subscribable, Unsubscribable} from "rxjs";
 import {FormPageAction, FormPageOptions, FormPageUpdateOptions, WarningDialog} from "./form-page.types";
 import {FormConfirmService} from "./form-confirm.service";
 import {formRoot} from "../units/root/form-root.ctor";
 import {toSignal} from "@angular/core/rxjs-interop";
-import {DeepPartial, isFunction} from "@juulsgaard/ts-tools";
+import {DeepPartial, isFunction, parseError} from "@juulsgaard/ts-tools";
 import {willAlterForm} from "../tools/form-population";
+import {IRequestState, requestState} from "@juulsgaard/signal-tools";
 
 
 export class FormPage<T> implements IFormPage<T> {
@@ -30,11 +30,11 @@ export class FormPage<T> implements IFormPage<T> {
   readonly form: IFormRoot<T>;
   readonly value: Signal<T>;
 
-  private readonly _submitting$ = new Subject<ILoadingState>();
+  private readonly submitRequest = signal<IRequestState|undefined>(undefined);
   readonly submitting: Signal<boolean>;
   readonly submitError: Signal<Error | undefined>;
 
-  private readonly _deleting$ = new Subject<ILoadingState>();
+  private readonly deleteRequest = signal<IRequestState|undefined>(undefined);
   readonly deleting: Signal<boolean>;
   readonly deleteError: Signal<Error | undefined>;
 
@@ -106,23 +106,11 @@ export class FormPage<T> implements IFormPage<T> {
         isSignal(options.canDelete) ? options.canDelete :
           toSignal(options.canDelete, {injector: this.requireInjector(), initialValue: false});
 
-    this.submitting = toSignal(
-      this._submitting$.pipe(switchMap(x => x.loading$)),
-      {initialValue: false, manualCleanup: true}
-    );
-    this.submitError = toSignal(
-      this._submitting$.pipe(switchMap(x => x.error$.pipe(startWith(undefined)))),
-      {initialValue: undefined, manualCleanup: true}
-    );
+    this.submitting = computed(() => this.submitRequest()?.loading() ?? false);
+    this.submitError = computed(() => this.submitRequest()?.error());
 
-    this.deleting = toSignal(
-      this._deleting$.pipe(switchMap(x => x.loading$)),
-      {initialValue: false, manualCleanup: true}
-    );
-    this.deleteError = toSignal(
-      this._deleting$.pipe(switchMap(x => x.error$.pipe(startWith(undefined)))),
-      {initialValue: undefined, manualCleanup: true}
-    );
+    this.deleting = computed(() => this.deleteRequest()?.loading() ?? false);
+    this.deleteError = computed(() => this.deleteRequest()?.error());
 
     // If needed, get warning rendering service
     if (this.submitWarning || this.deleteWarning) {
@@ -182,14 +170,14 @@ export class FormPage<T> implements IFormPage<T> {
   //</editor-fold>
 
   //<editor-fold desc="Submit">
-  submit(): ILoadingState {
-    if (!this.showSubmit()) return Loading.Empty();
-    if (!this.canSubmit()) return Loading.Empty();
-    if (this.submitting()) return Loading.Empty();
+  submit(): IRequestState {
+    if (!this.showSubmit()) return requestState(false);
+    if (!this.canSubmit()) return requestState(false);
+    if (this.submitting()) return requestState(false);
 
-    if (!this.form.isValid()) return Loading.Empty();
+    if (!this.form.isValid()) return requestState(false);
 
-    return Loading.Async(this.submitAsync());
+    return requestState(this.submitAsync());
   }
 
   private async submitAsync() {
@@ -201,7 +189,7 @@ export class FormPage<T> implements IFormPage<T> {
 
     const submit = this.onSubmit!;
     const state = execute(() => submit(value));
-    this._submitting$.next(state);
+    this.submitRequest.set(state);
 
     await state;
   }
@@ -220,11 +208,11 @@ export class FormPage<T> implements IFormPage<T> {
   //</editor-fold>
 
   //<editor-fold desc="Delete">
-  delete(): ILoadingState {
-    if (!this.showDelete()) return Loading.Empty();
-    if (this.deleting()) return Loading.Empty();
+  delete(): IRequestState {
+    if (!this.showDelete()) return requestState(false);
+    if (this.deleting()) return requestState(false);
 
-    return Loading.Async(this.deleteAsync());
+    return requestState(this.deleteAsync());
   }
 
   private async deleteAsync() {
@@ -235,7 +223,7 @@ export class FormPage<T> implements IFormPage<T> {
 
     const doDelete = this.onDelete!;
     const state = execute(() => doDelete(value));
-    this._deleting$.next(state);
+    this.deleteRequest.set(state);
 
     await state;
   }
@@ -254,14 +242,12 @@ export class FormPage<T> implements IFormPage<T> {
   //</editor-fold>
 }
 
-function execute(action: () => Promise<any> | Subscribable<any> | void): ILoadingState {
+function execute(action: () => Promise<any> | Subscribable<any> | void): IRequestState {
   try {
     const result = action();
-    if (result instanceof ILoadingState) return result;
-    if (!result) return Loading.Empty();
-    return Loading.Async(result);
+    if (result instanceof IRequestState) return result;
+    return requestState(result);
   } catch (e: unknown) {
-    const error = e instanceof Error ? e : Error(e?.toString());
-    return Loading.FromError(() => error);
+    return requestState.error(parseError(e));
   }
 }

@@ -4,7 +4,7 @@ import {IFormRoot, IReadonlyFormRoot} from "../units/root/form-root.interface";
 import {FormLayerControls, ReadonlyFormLayerControls} from "../units/controls";
 import {DeepPartial} from "@juulsgaard/ts-tools";
 import {FormPageUpdateOptions} from "./form-page.types";
-import {ILoadingState} from "@juulsgaard/rxjs-tools";
+import {IRequestState} from "@juulsgaard/signal-tools";
 
 export interface IReadonlyFormPage<T> {
 
@@ -50,7 +50,7 @@ export interface IFormPage<T> extends IReadonlyFormPage<T> {
     options?: FormPageUpdateOptions
   ): Unsubscribable;
 
-  submit(): ILoadingState;
-  delete(): ILoadingState;
+  submit(): IRequestState;
+  delete(): IRequestState;
 }
 

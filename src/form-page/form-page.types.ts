@@ -2,7 +2,6 @@ import {Injector, Signal} from "@angular/core";
 import {Subscribable} from "rxjs";
 import {FormValidator} from "../tools";
 import {FormConfirmService} from "./form-confirm.service";
-import {ILoadingState} from "@juulsgaard/rxjs-tools";
 
 export interface FormPageUpdateOptions {
   manualCleanup?: boolean;

@@ -33,3 +33,4 @@ minimumReleaseAgeExclude:
   - '@rollup/rollup-win32-x64-gnu@4.63.6'
   - '@rollup/rollup-win32-x64-msvc@4.63.6'
   - rollup@4.63.6
+  - '@juulsgaard/signal-tools@22.1.4 || 22.1.5'
