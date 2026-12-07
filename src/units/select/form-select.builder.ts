@@ -10,7 +10,7 @@ export abstract class FormSelectBuilder<T, TVal, TItem> extends FormInputBuilder
 
   private bindLabel?: MapFunc<TItem, string>;
   private bindOption?: MapFunc<TItem, string>;
-  private clearable = true;
+  private clearable?: boolean;
   private hideWhenEmpty = false;
 
   declare readonly nullable: undefined extends (T) ? boolean : false;
